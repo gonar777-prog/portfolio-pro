@@ -287,7 +287,25 @@ function setupScroll() {
   gsap.matchMedia().add('(min-width: 900px)', () => {
     const track = $('#workTrack'), vp = $('.work__viewport');
     const dist = () => Math.max(0, track.scrollWidth + parseFloat(getComputedStyle(vp).paddingLeft) * 2 - vp.clientWidth);
-    gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: '#workPin', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: .6, invalidateOnRefresh: true, anticipatePin: 1 } });
+    /* лента листается вбок только когда курсор на ней; вне ленты и на её краях страница скроллится как обычно */
+    let tx = 0;
+    const move = gsap.quickTo(track, 'x', { duration: .6, ease: 'power3' });
+    const go = v => { const nx = Math.min(dist(), Math.max(0, v)); if (nx === tx) return false; tx = nx; move(-tx); return true; };
+    const onWheel = e => {
+      if (e.ctrlKey) return;
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const k = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerWidth : 1;
+      if (!go(tx + d * k)) return;
+      e.preventDefault(); e.stopPropagation();
+    };
+    const onFocus = e => { const c = e.target.closest('.card'); if (!c) return;
+      const pad = parseFloat(getComputedStyle(vp).paddingLeft), l = c.offsetLeft, r = l + c.offsetWidth, w = vp.clientWidth - pad * 2;
+      if (l < tx) go(l); else if (r > tx + w) go(r - w); };
+    const onResize = () => go(tx);
+    vp.addEventListener('wheel', onWheel, { passive: false });
+    track.addEventListener('focusin', onFocus);
+    addEventListener('resize', onResize);
+    return () => { vp.removeEventListener('wheel', onWheel); track.removeEventListener('focusin', onFocus); removeEventListener('resize', onResize); gsap.killTweensOf(track); gsap.set(track, { x: 0 }); tx = 0; };
   });
 }
 
